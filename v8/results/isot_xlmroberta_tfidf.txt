@@ -1,0 +1,32 @@
+XGBoost  ·  xlmroberta  ·  isot  ·  real vs fake
+cv:      5-fold stratified  seed=42
+rows:    real 21195  fake 17901
+encoder: TF-IDF
+weight:  scale_pos_weight = n_negative / n_positive on each training fold
+
+VAD
+  accuracy 87,92±0,39  recall 87,87±0,41  precision 87,81±0,38  f1 87,84±0,39
+  real             precision 89,23±0,60  recall 88,38±0,23  f1 88,80±0,33
+  fake             precision 86,39±0,26  recall 87,37±0,80  f1 86,88±0,47
+
+VADW
+  accuracy 89,33±0,24  recall 89,23±0,25  precision 89,27±0,24  f1 89,25±0,25
+  real             precision 89,95±0,37  recall 90,42±0,30  f1 90,18±0,22
+  fake             precision 88,59±0,31  recall 88,03±0,49  f1 88,31±0,28
+
+TF-IDF
+  accuracy 99,64±0,05  recall 99,63±0,05  precision 99,65±0,05  f1 99,64±0,05
+  real             precision 99,53±0,07  recall 99,81±0,03  f1 99,67±0,04
+  fake             precision 99,78±0,03  recall 99,44±0,08  f1 99,61±0,05
+
+TF-IDF + VAD
+  accuracy 99,71±0,05  recall 99,69±0,05  precision 99,71±0,05  f1 99,40±0,04
+  real             precision 99,63±0,07  recall 99,83±0,04  f1 99,73±0,05
+  fake             precision 99,79±0,04  recall 99,56±0,09  f1 99,68±0,06
+
+TF-IDF + VADW
+  accuracy 99,71±0,06  recall 99,70±0,06  precision 99,72±0,06  f1 99,61±0,06
+  real             precision 99,65±0,08  recall 99,82±0,04  f1 99,74±0,06
+  fake             precision 99,79±0,05  recall 99,59±0,09  f1 99,69±0,07
+
+

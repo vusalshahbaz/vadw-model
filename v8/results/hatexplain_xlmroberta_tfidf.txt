@@ -1,0 +1,31 @@
+XGBoost  ·  xlmroberta  ·  hatexplain  ·  normal vs abusive
+cv:      5-fold stratified  seed=42
+rows:    normal 7789  abusive 11403
+encoder: TF-IDF
+weight:  scale_pos_weight = n_negative / n_positive on each training fold
+
+VAD
+  accuracy 68,77±0,99  recall 69,17±0,98  precision 68,51±0,96  f1 68,39±0,98
+  normal           precision 59,65±1,12  recall 71,28±1,42  f1 64,94±1,05
+  abusive          precision 77,37±0,94  recall 67,05±1,36  f1 71,84±1,00
+
+VADW
+  accuracy 72,49±0,19  recall 72,96±0,33  precision 72,18±0,30  f1 72,14±0,23
+  normal           precision 63,56±0,10  recall 75,49±1,13  f1 69,01±0,45
+  abusive          precision 80,80±0,61  recall 70,44±0,50  f1 75,26±0,09
+
+TF-IDF
+  accuracy 73,59±0,47  recall 74,97±0,50  precision 74,15±0,50  f1 73,46±0,48
+  normal           precision 63,47±0,48  recall 82,28±0,91  f1 71,66±0,54
+  abusive          precision 84,83±0,65  recall 67,65±0,62  f1 75,27±0,46
+
+TF-IDF + VAD
+  accuracy 76,71±0,33  recall 77,16±0,39  precision 76,28±0,36  f1 76,36±0,34
+  normal           precision 68,30±0,52  recall 79,55±1,24  f1 73,49±0,47
+  abusive          precision 84,27±0,69  recall 74,77±0,86  f1 79,23±0,35
+
+TF-IDF + VADW
+  accuracy 77,60±0,25  recall 78,00±0,14  precision 77,12±0,16  f1 77,24±0,21
+  normal           precision 69,42±0,60  recall 80,11±0,82  f1 74,38±0,14
+  abusive          precision 84,82±0,38  recall 75,88±0,91  f1 80,10±0,36
+

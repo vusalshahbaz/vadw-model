@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VAD Emotion Visualizer</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: #0d1117;
+    color: #e0e0e0;
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 28px 20px 40px;
+  }
+
+  header {
+    text-align: center;
+    margin-bottom: 28px;
+  }
+  header h1 {
+    font-size: 1.1rem;
+    font-weight: 300;
+    letter-spacing: 6px;
+    text-transform: uppercase;
+    color: #7a9fff;
+  }
+  header p {
+    margin-top: 6px;
+    font-size: 0.75rem;
+    color: #445;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+  header p.ru {
+    letter-spacing: 0.04em;
+    text-transform: none;
+    color: #667;
+  }
+
+  .main {
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: 24px;
+    align-items: start;
+    justify-content: center;
+    width: 100%;
+    max-width: 1200px;
+  }
+
+  .panel {
+    background: #161c2a;
+    border: 1px solid #1e2840;
+    border-radius: 18px;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+  }
+
+  .panel-title {
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 3px;
+    color: #3a4a6a;
+    align-self: flex-start;
+  }
+
+  /* ── VAD canvas ── */
+  #vadCanvas {
+    border-radius: 10px;
+    display: block;
+  }
+
+  /* ── Sliders ── */
+  .sliders {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .slider-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .lbl {
+    width: 110px;
+    flex-shrink: 0;
+  }
+  .lbl .name {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: #ccd;
+  }
+  .lbl .ru {
+    font-size: 0.68rem;
+    color: #5a7aaa;
+    margin-top: 1px;
+  }
+  .lbl .desc {
+    font-size: 0.65rem;
+    color: #445;
+    margin-top: 1px;
+  }
+
+  input[type=range] {
+    flex: 1;
+    -webkit-appearance: none;
+    height: 5px;
+    border-radius: 3px;
+    outline: none;
+    cursor: pointer;
+    transition: opacity 0.2s;
+  }
+  input[type=range]:hover { opacity: 0.9; }
+
+  #sv { background: linear-gradient(to right, #cc3355, #33cc77); }
+  #sa { background: linear-gradient(to right, #223, #ffaa22); }
+  #sd { background: linear-gradient(to right, #223, #8855ff); }
+
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 17px; height: 17px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 0 8px rgba(0,0,0,0.6);
+    cursor: pointer;
+  }
+
+  .sval {
+    width: 36px;
+    text-align: right;
+    font-size: 0.8rem;
+    color: #556;
+    font-family: 'Courier New', monospace;
+  }
+
+  /* ── Face panel ── */
+  .face-panel { min-width: 300px; }
+
+  #faceSvg { overflow: visible; }
+
+  .emotion-name {
+    font-size: 1.6rem;
+    font-weight: 700;
+    letter-spacing: 1px;
+    transition: color 0.4s;
+  }
+  .emotion-ru {
+    margin-top: 2px;
+    font-size: 1rem;
+    color: #8aa;
+    letter-spacing: 0.04em;
+  }
+  .emotion-coords {
+    font-size: 0.72rem;
+    color: #3a4a6a;
+    font-family: 'Courier New', monospace;
+    letter-spacing: 1px;
+  }
+
+  /* ── Legend ── */
+  .legend {
+    display: flex;
+    gap: 18px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .leg-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.72rem;
+    color: #556;
+  }
+  .leg-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+  }
+
+  .presets {
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .presets button {
+    font: inherit;
+    font-size: 0.75rem;
+    letter-spacing: 0.03em;
+    color: #c5cde0;
+    background: #101624;
+    border: 1px solid #2a3654;
+    border-radius: 999px;
+    padding: 6px 12px;
+    cursor: pointer;
+  }
+  .presets button:hover { background: rgba(255,255,255,0.06); }
+  .presets button.active { background: rgba(255,255,255,0.12); }
+  .presets button:focus-visible {
+    outline: 2px solid #7a9fff;
+    outline-offset: 2px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>VAD · Valence · Arousal · Dominance</h1>
+  <p class="ru">VAD — валентность, возбуждение, доминирование</p>
+  <p>Three-dimensional affective space · Russell &amp; Mehrabian (1977)</p>
+</header>
+
+<div class="main">
+
+  <!-- LEFT: VAD Space + sliders -->
+  <div class="panel" style="min-width:400px;">
+    <div class="panel-title">Affective Space (Oblique Projection)</div>
+    <canvas id="vadCanvas" width="360" height="330"></canvas>
+
+    <div class="legend">
+      <div class="leg-item"><div class="leg-dot" style="background:#ffaa22"></div>Arousal / <span style="color:#5a7aaa">Возбуждение</span></div>
+      <div class="leg-item"><div class="leg-dot" style="background:#33dd77"></div>Valence / <span style="color:#5a7aaa">Валентность</span></div>
+      <div class="leg-item"><div class="leg-dot" style="background:#9966ff"></div>Dominance / <span style="color:#5a7aaa">Доминирование</span></div>
+    </div>
+
+    <div class="sliders">
+      <div class="slider-row">
+        <div class="lbl">
+          <div class="name">Valence</div>
+          <div class="ru">Валентность</div>
+          <div class="desc">unpleasant ↔ pleasant</div>
+        </div>
+        <input type="range" id="sv" min="0" max="100" value="50">
+        <span class="sval" id="dv">0.50</span>
+      </div>
+      <div class="slider-row">
+        <div class="lbl">
+          <div class="name">Arousal</div>
+          <div class="ru">Возбуждение</div>
+          <div class="desc">calm ↔ excited</div>
+        </div>
+        <input type="range" id="sa" min="0" max="100" value="50">
+        <span class="sval" id="da">0.50</span>
+      </div>
+      <div class="slider-row">
+        <div class="lbl">
+          <div class="name">Dominance</div>
+          <div class="ru">Доминирование</div>
+          <div class="desc">submissive ↔ dominant</div>
+        </div>
+        <input type="range" id="sd" min="0" max="100" value="50">
+        <span class="sval" id="dd">0.50</span>
+      </div>
+    </div>
+
+    <div class="presets" id="presets" role="group" aria-label="Emotion presets"></div>
+  </div>
+
+  <!-- RIGHT: Face -->
+  <div class="panel face-panel">
+    <div class="panel-title">Emotional Expression</div>
+    <svg id="faceSvg" width="260" height="330" viewBox="0 0 260 330"></svg>
+    <div class="emotion-name" id="emoName">Neutral</div>
+    <div class="emotion-ru" id="emoRu">нейтральное</div>
+    <div class="emotion-coords" id="emoCoords">V: 0.50 · A: 0.50 · D: 0.50</div>
+  </div>
+
+</div>
+
+<script>
+// ═══════════════════════════════════════════════
+//  VAD CANVAS — Y-shaped oblique projection
+// ═══════════════════════════════════════════════
+const cv = document.getElementById('vadCanvas');
+const ctx = cv.getContext('2d');
+const CW = cv.width, CH = cv.height;
+const OX = CW / 2, OY = CH / 2 + 14;  // origin
+const ALEN = 118;  // axis length
+
+// Three axes at 120° intervals forming a Y-shape (in canvas coords, y-down)
+//  Arousal   → straight up     (-90°)
+//  Valence   → lower-right     ( 30°)
+//  Dominance → lower-left      (150°)
+const AX = {
+  A: { deg: -90,  col: '#ffaa22', label: 'Arousal',    labelRu: 'Возбуждение' },
+  V: { deg:  30,  col: '#33dd77', label: 'Valence',    labelRu: 'Валентность' },
+  D: { deg: 150,  col: '#9966ff', label: 'Dominance',  labelRu: 'Доминирование' }
+};
+
+function rad(d) { return d * Math.PI / 180; }
+function axVec(deg) { return { x: Math.cos(rad(deg)), y: Math.sin(rad(deg)) }; }
+
+// Project (v,a,d) ∈ [0,1]³ to 2-D canvas coords
+// Each axis spans [−0.5, +0.5] around centre
+function project(v, a, d) {
+  const vA = axVec(AX.A.deg), vV = axVec(AX.V.deg), vD = axVec(AX.D.deg);
+  const oa = (a - 0.5), ov = (v - 0.5), od = (d - 0.5);
+  return {
+    x: OX + oa * ALEN * vA.x + ov * ALEN * vV.x + od * ALEN * vD.x,
+    y: OY + oa * ALEN * vA.y + ov * ALEN * vV.y + od * ALEN * vD.y
+  };
+}
+
+function drawArrow(x1, y1, x2, y2, color, dashNeg) {
+  const ang = Math.atan2(y2 - y1, x2 - x1);
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.lineTo(x2, y2);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  if (dashNeg) { ctx.setLineDash([4, 5]); ctx.globalAlpha = 0.3; }
+  else { ctx.setLineDash([]); ctx.globalAlpha = 1; }
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.globalAlpha = 1;
+  if (!dashNeg) {
+    ctx.beginPath();
+    ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - 10 * Math.cos(ang - 0.38), y2 - 10 * Math.sin(ang - 0.38));
+    ctx.lineTo(x2 - 10 * Math.cos(ang + 0.38), y2 - 10 * Math.sin(ang + 0.38));
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
+}
+
+function drawGrid(v) {
+  // tick marks along each axis at 0.25, 0.5, 0.75
+  const axes = [AX.A, AX.V, AX.D];
+  const vals = [0.25, 0.5, 0.75, 1.0];
+  axes.forEach(ax => {
+    const vec = axVec(ax.deg);
+    vals.forEach(t => {
+      const tx = OX + (t - 0.5) * ALEN * vec.x;
+      const ty = OY + (t - 0.5) * ALEN * vec.y;
+      ctx.beginPath();
+      ctx.arc(tx, ty, 2, 0, Math.PI * 2);
+      ctx.fillStyle = ax.col + '55';
+      ctx.fill();
+    });
+  });
+}
+
+function drawVADCanvas(v, a, d) {
+  ctx.clearRect(0, 0, CW, CH);
+
+  // subtle background gradient
+  const bg = ctx.createRadialGradient(OX, OY, 0, OX, OY, 200);
+  bg.addColorStop(0, '#111828');
+  bg.addColorStop(1, '#0d1117');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, CW, CH);
+
+  // axes
+  Object.values(AX).forEach(ax => {
+    const vec = axVec(ax.deg);
+    // negative stub
+    drawArrow(OX, OY, OX - vec.x * ALEN * 0.5, OY - vec.y * ALEN * 0.5, ax.col, true);
+    // positive
+    drawArrow(OX, OY, OX + vec.x * ALEN, OY + vec.y * ALEN, ax.col, false);
+    // label
+    ctx.fillStyle = ax.col + 'cc';
+    ctx.font = '11px Segoe UI, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    const lx = OX + vec.x * (ALEN + 20), ly = OY + vec.y * (ALEN + 20);
+    ctx.fillText(ax.label, lx, ly);
+    ctx.font = '9px Segoe UI, system-ui, sans-serif';
+    ctx.globalAlpha = 0.55;
+    ctx.fillText(ax.labelRu, lx, ly + 13);
+    ctx.globalAlpha = 1;
+  });
+
+  ctx.textAlign = 'left';
+
+  // tick dots
+  drawGrid();
+
+  // origin marker
+  ctx.beginPath();
+  ctx.arc(OX, OY, 3, 0, Math.PI * 2);
+  ctx.fillStyle = '#ffffff30';
+  ctx.fill();
+
+  // current point
+  const pt = project(v, a, d);
+
+  // projection shadows to each axis tip
+  const projA = project(0.5, a, 0.5);
+  const projV = project(v, 0.5, 0.5);
+  const projD = project(0.5, 0.5, d);
+  [projA, projV, projD].forEach(p => {
+    ctx.beginPath();
+    ctx.moveTo(pt.x, pt.y);
+    ctx.lineTo(p.x, p.y);
+    ctx.strokeStyle = '#ffffff18';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([3, 6]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  });
+
+  // glow
+  const hue = v * 120;  // red(0) → green(120)
+  const sat = 70 + a * 25;
+  const glow = ctx.createRadialGradient(pt.x, pt.y, 0, pt.x, pt.y, 28);
+  glow.addColorStop(0, `hsla(${hue},${sat}%,65%,0.55)`);
+  glow.addColorStop(1, `hsla(${hue},${sat}%,65%,0)`);
+  ctx.beginPath();
+  ctx.arc(pt.x, pt.y, 28, 0, Math.PI * 2);
+  ctx.fillStyle = glow;
+  ctx.fill();
+
+  // dot
+  ctx.beginPath();
+  ctx.arc(pt.x, pt.y, 7.5, 0, Math.PI * 2);
+  ctx.fillStyle = `hsl(${hue},${sat}%,62%)`;
+  ctx.fill();
+  ctx.strokeStyle = '#ffffffcc';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // small axis projection dots
+  [
+    { p: projA, c: AX.A.col },
+    { p: projV, c: AX.V.col },
+    { p: projD, c: AX.D.col }
+  ].forEach(({ p, c }) => {
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 3.5, 0, Math.PI * 2);
+    ctx.fillStyle = c + '99';
+    ctx.fill();
+  });
+}
+
+// ═══════════════════════════════════════════════
+//  FACE SVG
+// ═══════════════════════════════════════════════
+const faceSvg = document.getElementById('faceSvg');
+
+function clamp(x, lo, hi) { return Math.max(lo, Math.min(hi, x)); }
+
+// Builds SVG markup for one eye using an almond-shaped path + proper upper eyelid overlay.
+// This eliminates the gap between the lash line and the eye opening.
+function eyeSVG(id, cx, ey, erx, ery, skinL, a, gaze) {
+  const lc = cx - erx, rc = cx + erx;
+  const upy = ey - ery;         // topmost point of eye opening
+  const loy = ey + ery * 0.52; // bottommost point (lower lid less curved)
+  const pupilR = (3.2 + a * 2.4).toFixed(1);
+  const iry = (ey + gaze).toFixed(2);
+
+  // Almond shape: upper arc Q-curve + lower arc Q-curve closing back
+  const upperArc = `M${lc},${ey} Q${cx},${upy} ${rc},${ey}`;
+  const lowerArc = `Q${cx},${loy} ${lc},${ey}`;
+  const eyeShape = `${upperArc} ${lowerArc} Z`;
+
+  // Upper eyelid skin overlay: same upper arc, then curves back down to lidBottom.
+  // High arousal → lid barely shows (lidBottom near top).
+  // Low arousal  → lid droops down covering more of iris.
+  const lidBottom = Math.min(upy + (1 - a) * ery * 1.6, ey - 1).toFixed(2);
+  const lidOpac   = clamp(0.76 + (1 - a) * 0.2, 0.76, 0.96).toFixed(2);
+
+  return `
+    <clipPath id="${id}"><path d="${eyeShape}"/></clipPath>
+    <path d="${eyeShape}" fill="white"/>
+    <circle cx="${cx}" cy="${iry}" r="8.2" fill="url(#eyeGrad)" clip-path="url(#${id})"/>
+    <circle cx="${cx}" cy="${iry}" r="${pupilR}" fill="#0d0d0d" clip-path="url(#${id})"/>
+    <circle cx="${cx + 3.5}" cy="${(+iry - 2.5).toFixed(2)}" r="2" fill="white" opacity="0.92" clip-path="url(#${id})"/>
+    <path d="${upperArc} Q${cx},${lidBottom} ${lc},${ey} Z"
+          fill="hsl(28,52%,${skinL - 2}%)" opacity="${lidOpac}" clip-path="url(#${id})"/>
+    <path d="${upperArc}" stroke="hsl(25,22%,14%)" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+    <path d="M${lc},${ey} Q${cx},${loy + 1} ${rc},${ey}"
+          stroke="hsl(25,20%,20%)" stroke-width="0.9" fill="none" stroke-linecap="round" opacity="0.3"/>
+  `;
+}
+
+function buildFace(v, a, d) {
+  // ---- derived parameters ----
+  const smile    = (v - 0.5) * 2;          // -1 frown … +1 smile
+  const eyeOpen  = clamp(0.25 + a * 0.75, 0.25, 1.0);
+  const browLift = a * 14 - 7;             // brows rise with arousal
+  const browFurrow = (d - 0.5) * 20;      // high D → inner brows down (stern)
+  const mouthOpen = clamp((a - 0.55) * 60, 0, 40);
+  const blush     = clamp((v - 0.35) * (a + 0.2) - 0.1, 0, 0.55);
+  const skinL     = clamp(66 + v * 8, 60, 78);
+  const worry     = clamp((a - 0.4) * (0.6 - v) * 2.5, 0, 1);
+
+  const SK = `hsl(28, 55%, ${skinL}%)`;
+  const SKD = `hsl(28, 45%, ${skinL - 10}%)`;
+  const SKS = `hsl(28, 50%, ${skinL - 5}%)`;
+
+  // face geometry
+  const FX = 130, FY = 148;
+  const FRX = 88, FRY = 105;
+
+  // eye geometry
+  const EY = 138;
+  const LX = 100, RX = 160;
+  const ERX = 16, ERY = clamp(12 * eyeOpen, 4, 12);
+  const gaze = (0.5 - d) * 3;
+
+  // brow geometry — left brow outer/inner, right brow
+  const LBX1 = 82,  LBX2 = 116;
+  const LBY1 = 106 - browLift + browFurrow * 0.5;   // outer
+  const LBY2 = 101 - browLift - browFurrow;           // inner (near nose)
+  const RBX1 = 144, RBX2 = 178;
+  const RBY1 = LBY2;   // inner
+  const RBY2 = LBY1;   // outer
+
+  // mouth
+  const MY = 198, MW = 30;
+  const MC = smile * 20;   // curve control point offset
+
+  let s = `
+  <defs>
+    <radialGradient id="fg" cx="42%" cy="35%" r="60%">
+      <stop offset="0%" stop-color="hsl(28,60%,${skinL + 10}%)"/>
+      <stop offset="100%" stop-color="${SKD}"/>
+    </radialGradient>
+    <radialGradient id="blush" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="rgba(255,110,110,${blush.toFixed(2)})"/>
+      <stop offset="100%" stop-color="rgba(255,110,110,0)"/>
+    </radialGradient>
+    <radialGradient id="eyeGrad" cx="40%" cy="35%" r="60%">
+      <stop offset="0%" stop-color="#4a90c8"/>
+      <stop offset="100%" stop-color="#1a4060"/>
+    </radialGradient>
+    <filter id="glow"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>
+
+  <!-- neck -->
+  <rect x="112" y="${FY + FRY - 8}" width="36" height="52" rx="10" fill="${SKS}"/>
+  <!-- body/shoulders -->
+  <ellipse cx="130" cy="320" rx="78" ry="22" fill="hsl(218,22%,18%)"/>
+  <path d="M82 295 Q130 275 178 295" stroke="hsl(218,22%,26%)" stroke-width="2" fill="none"/>
+
+  <!-- ears -->
+  <ellipse cx="42" cy="${FY - 2}" rx="11" ry="15" fill="${SKD}"/>
+  <ellipse cx="218" cy="${FY - 2}" rx="11" ry="15" fill="${SKD}"/>
+
+  <!-- hair -->
+  <ellipse cx="${FX}" cy="58" rx="96" ry="55" fill="hsl(25,18%,14%)"/>
+  <ellipse cx="${FX}" cy="72" rx="93" ry="44" fill="hsl(25,18%,14%)"/>
+
+  <!-- face -->
+  <ellipse cx="${FX}" cy="${FY}" rx="${FRX}" ry="${FRY}" fill="url(#fg)"/>
+
+  <!-- blush -->
+  <ellipse cx="82"  cy="168" rx="22" ry="13" fill="url(#blush)"/>
+  <ellipse cx="178" cy="168" rx="22" ry="13" fill="url(#blush)"/>
+  `;
+
+  // worry lines
+  if (worry > 0.15) {
+    const wo = (worry * 0.65).toFixed(2);
+    s += `
+  <path d="M112 92 Q130 88 148 92" stroke="${SKD}" stroke-width="1.5" fill="none" opacity="${wo}" stroke-linecap="round"/>
+  <path d="M116 102 Q130 98 144 102" stroke="${SKD}" stroke-width="1.2" fill="none" opacity="${(worry*0.45).toFixed(2)}" stroke-linecap="round"/>
+    `;
+  }
+
+  // eyebrows
+  const bw = clamp(2.5 + d * 1.2, 2.5, 3.7).toFixed(1);
+  s += `
+  <!-- eyebrows -->
+  <path d="M${LBX1} ${LBY1.toFixed(1)} Q${(LBX1+LBX2)/2} ${(Math.min(LBY1,LBY2)-4).toFixed(1)} ${LBX2} ${LBY2.toFixed(1)}"
+        stroke="hsl(25,20%,18%)" stroke-width="${bw}" stroke-linecap="round" fill="none"/>
+  <path d="M${RBX1} ${RBY1.toFixed(1)} Q${(RBX1+RBX2)/2} ${(Math.min(RBY1,RBY2)-4).toFixed(1)} ${RBX2} ${RBY2.toFixed(1)}"
+        stroke="hsl(25,20%,18%)" stroke-width="${bw}" stroke-linecap="round" fill="none"/>
+  `;
+
+  // eyes — almond shape with seamless upper eyelid overlay (no gap)
+  s += eyeSVG('le', LX, EY, ERX, ERY, skinL, a, gaze);
+  s += eyeSVG('re', RX, EY, ERX, ERY, skinL, a, gaze);
+
+  // nose
+  s += `
+  <!-- nose -->
+  <path d="M130 152 C126 164 122 172 128 176 Q130 178 132 176"
+        stroke="${SKD}" stroke-width="1.4" fill="none" opacity="0.6" stroke-linecap="round"/>
+  <path d="M130 152 C134 164 138 172 132 176 Q130 178 128 176"
+        stroke="${SKD}" stroke-width="1.4" fill="none" opacity="0.6" stroke-linecap="round"/>
+  <ellipse cx="125" cy="176" rx="4.5" ry="3.5" fill="${SKD}" opacity="0.45"/>
+  <ellipse cx="135" cy="176" rx="4.5" ry="3.5" fill="${SKD}" opacity="0.45"/>
+  `;
+
+  // mouth
+  if (mouthOpen > 2) {
+    s += `
+  <!-- open mouth -->
+  <path d="M${130-MW} ${MY} Q130 ${MY+MC} ${130+MW} ${MY}
+           Q130 ${(MY+MC+mouthOpen).toFixed(1)} ${130-MW} ${MY}"
+        fill="hsl(345,35%,18%)" stroke="hsl(345,40%,35%)" stroke-width="1.5"/>
+  <!-- teeth -->
+  <path d="M${130-MW+5} ${MY+2} Q130 ${(MY+MC+3).toFixed(1)} ${130+MW-5} ${MY+2}"
+        fill="white" opacity="0.88"/>
+  <!-- lower lip -->
+  <path d="M${130-MW} ${MY} Q130 ${MY+MC} ${130+MW} ${MY}"
+        stroke="hsl(5,55%,48%)" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+    `;
+  } else {
+    s += `
+  <!-- closed mouth -->
+  <path d="M${130-MW} ${MY} Q130 ${(MY+MC).toFixed(1)} ${130+MW} ${MY}"
+        stroke="hsl(5,50%,42%)" stroke-width="2.8" fill="none" stroke-linecap="round"/>
+  <!-- lower lip hint -->
+  <path d="M${130-MW*0.6} ${MY+1} Q130 ${(MY+MC+3.5).toFixed(1)} ${130+MW*0.6} ${MY+1}"
+        stroke="hsl(5,45%,52%)" stroke-width="1.2" fill="none" stroke-linecap="round" opacity="0.5"/>
+    `;
+  }
+
+  // smile lines
+  if (smile > 0.25) {
+    const so = ((smile - 0.25) * 0.7).toFixed(2);
+    s += `
+  <path d="M${130-MW-4} ${MY-6} Q${130-MW-14} ${MY+8} ${130-MW-3} ${MY+20}"
+        stroke="${SKD}" stroke-width="1.4" fill="none" opacity="${so}" stroke-linecap="round"/>
+  <path d="M${130+MW+4} ${MY-6} Q${130+MW+14} ${MY+8} ${130+MW+3} ${MY+20}"
+        stroke="${SKD}" stroke-width="1.4" fill="none" opacity="${so}" stroke-linecap="round"/>
+    `;
+  }
+
+  // tears when low valence + high arousal
+  const tearChance = clamp((0.25 - v) * (a - 0.5) * 3, 0, 1);
+  if (tearChance > 0.3) {
+    const to = (tearChance * 0.85).toFixed(2);
+    s += `
+  <ellipse cx="${LX+2}" cy="${EY+ERY+4}" rx="2.5" ry="4" fill="hsl(210,80%,70%)" opacity="${to}"/>
+  <path d="M${LX} ${EY+ERY+4} Q${LX+3} ${EY+ERY+18} ${LX+1} ${EY+ERY+30}"
+        stroke="hsl(210,70%,75%)" stroke-width="2" fill="none" opacity="${(tearChance*0.6).toFixed(2)}" stroke-linecap="round"/>
+    `;
+  }
+
+  faceSvg.innerHTML = s;
+}
+
+// ═══════════════════════════════════════════════
+//  EMOTION CLASSIFIER
+// ═══════════════════════════════════════════════
+const NAME_RU = {
+  Excited: 'возбуждённость',
+  Joy: 'радость',
+  Content: 'довольство',
+  Serene: 'безмятежность',
+  Relaxed: 'расслабленность',
+  Calm: 'спокойствие',
+  Bored: 'скука',
+  Sadness: 'печаль',
+  Depressed: 'подавленность',
+  Fear: 'страх',
+  Alarmed: 'встревоженность',
+  Anger: 'гнев',
+  Frustrated: 'фрустрация',
+  Disgust: 'отвращение',
+  Contemptuous: 'презрение',
+  Surprise: 'удивление',
+  Anxious: 'тревога',
+  Tense: 'напряжение',
+  Neutral: 'нейтральное',
+};
+
+const EMOTIONS = [
+  { name: 'Excited',      v: 0.82, a: 0.90, d: 0.72, col: '#ffdd00' },
+  { name: 'Joy',          v: 0.90, a: 0.62, d: 0.70, col: '#44ee88' },
+  { name: 'Content',      v: 0.80, a: 0.30, d: 0.62, col: '#66ddaa' },
+  { name: 'Serene',       v: 0.75, a: 0.15, d: 0.55, col: '#77ccdd' },
+  { name: 'Relaxed',      v: 0.70, a: 0.20, d: 0.50, col: '#88ccff' },
+  { name: 'Calm',         v: 0.60, a: 0.10, d: 0.50, col: '#aaddff' },
+  { name: 'Bored',        v: 0.35, a: 0.10, d: 0.30, col: '#8899aa' },
+  { name: 'Sadness',      v: 0.12, a: 0.22, d: 0.20, col: '#6688cc' },
+  { name: 'Depressed',    v: 0.08, a: 0.08, d: 0.10, col: '#445599' },
+  { name: 'Fear',         v: 0.12, a: 0.82, d: 0.10, col: '#cc88ff' },
+  { name: 'Alarmed',      v: 0.20, a: 0.92, d: 0.20, col: '#ff88cc' },
+  { name: 'Anger',        v: 0.10, a: 0.82, d: 0.90, col: '#ff4444' },
+  { name: 'Frustrated',   v: 0.20, a: 0.72, d: 0.72, col: '#ff6644' },
+  { name: 'Disgust',      v: 0.10, a: 0.58, d: 0.80, col: '#99aa44' },
+  { name: 'Contemptuous', v: 0.28, a: 0.30, d: 0.90, col: '#aabb66' },
+  { name: 'Surprise',     v: 0.62, a: 0.82, d: 0.42, col: '#ffbb44' },
+  { name: 'Anxious',      v: 0.18, a: 0.72, d: 0.18, col: '#cc77ff' },
+  { name: 'Tense',        v: 0.22, a: 0.78, d: 0.62, col: '#ff9944' },
+  { name: 'Neutral',      v: 0.50, a: 0.50, d: 0.50, col: '#778899' },
+];
+
+function classify(v, a, d) {
+  let best = EMOTIONS[EMOTIONS.length - 1], bestD = Infinity;
+  EMOTIONS.forEach(e => {
+    const dist = Math.sqrt(
+      Math.pow((v - e.v) * 2.0, 2) +
+      Math.pow((a - e.a) * 1.6, 2) +
+      Math.pow((d - e.d) * 1.2, 2)
+    );
+    if (dist < bestD) { bestD = dist; best = e; }
+  });
+  return best;
+}
+
+// ═══════════════════════════════════════════════
+//  STATE & EVENT WIRING
+// ═══════════════════════════════════════════════
+let S = { v: 0.5, a: 0.5, d: 0.5 };
+
+function render() {
+  const { v, a, d } = S;
+  drawVADCanvas(v, a, d);
+  buildFace(v, a, d);
+  document.getElementById('dv').textContent = v.toFixed(2);
+  document.getElementById('da').textContent = a.toFixed(2);
+  document.getElementById('dd').textContent = d.toFixed(2);
+  const em = classify(v, a, d);
+  const el = document.getElementById('emoName');
+  el.textContent = em.name;
+  el.style.color = em.col;
+  document.getElementById('emoRu').textContent = NAME_RU[em.name] || '';
+  document.getElementById('emoCoords').textContent =
+    `V: ${v.toFixed(2)} · A: ${a.toFixed(2)} · D: ${d.toFixed(2)}`;
+}
+
+document.getElementById('sv').addEventListener('input', e => { S.v = +e.target.value / 100; render(); });
+document.getElementById('sa').addEventListener('input', e => { S.a = +e.target.value / 100; render(); });
+document.getElementById('sd').addEventListener('input', e => { S.d = +e.target.value / 100; render(); });
+
+const PRESET_NAMES = [
+  'Joy', 'Excited', 'Content', 'Serene', 'Calm', 'Relaxed',
+  'Surprise', 'Anxious', 'Fear', 'Alarmed',
+  'Anger', 'Frustrated', 'Tense', 'Disgust', 'Contemptuous',
+  'Sadness', 'Depressed', 'Bored', 'Neutral'
+];
+const presetsEl = document.getElementById('presets');
+PRESET_NAMES.forEach(name => {
+  const emo = EMOTIONS.find(e => e.name === name);
+  if (!emo) return;
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.textContent = name;
+  btn.dataset.v = emo.v;
+  btn.dataset.a = emo.a;
+  btn.dataset.d = emo.d;
+  // colour the button with its emotion colour
+  btn.style.color = emo.col;
+  btn.style.borderColor = emo.col + '66';
+  btn.addEventListener('click', () => {
+    S.v = emo.v;
+    S.a = emo.a;
+    S.d = emo.d;
+    document.getElementById('sv').value = Math.round(emo.v * 100);
+    document.getElementById('sa').value = Math.round(emo.a * 100);
+    document.getElementById('sd').value = Math.round(emo.d * 100);
+    render();
+  });
+  presetsEl.appendChild(btn);
+});
+
+function markPreset() {
+  presetsEl.querySelectorAll('button').forEach(btn => {
+    const on = Math.abs(+btn.dataset.v - S.v) < 0.015
+      && Math.abs(+btn.dataset.a - S.a) < 0.015
+      && Math.abs(+btn.dataset.d - S.d) < 0.015;
+    btn.classList.toggle('active', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+}
+
+const renderFace = render;
+render = function () {
+  renderFace();
+  markPreset();
+};
+
+render();
+</script>
+</body>
+</html>

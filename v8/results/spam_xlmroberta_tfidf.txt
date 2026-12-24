@@ -1,0 +1,31 @@
+XGBoost  ·  xlmroberta  ·  spam  ·  ham vs spam
+cv:      5-fold stratified  seed=42
+rows:    ham 4518  spam 641
+encoder: TF-IDF
+weight:  scale_pos_weight = n_negative / n_positive on each training fold
+
+VAD
+  accuracy 96.22±0.50  recall 92.76±2.43  precision 90.55±1.42  f1 91.54±1.20
+  ham              precision 98.31±0.74  recall 97.37±0.71  f1 97.83±0.29
+  spam             precision 82.79±3.18  recall 88.14±5.34  f1 85.25±2.13
+
+VADW
+  accuracy 96.70±0.38  recall 93.37±2.35  precision 91.86±0.78  f1 92.55±1.03
+  ham              precision 98.42±0.70  recall 97.81±0.43  f1 98.11±0.21
+  spam             precision 85.30±1.98  recall 88.93±5.06  f1 86.98±1.86
+
+TF-IDF
+  accuracy 97.50±0.58  recall 93.68±1.77  precision 94.71±1.19  f1 94.18±1.39
+  ham              precision 98.39±0.47  recall 98.76±0.29  f1 98.58±0.33
+  spam             precision 91.03±2.08  recall 88.61±3.40  f1 89.78±2.46
+
+TF-IDF + VAD
+  accuracy 97.89±0.19  recall 94.51±1.91  precision 95.76±1.06  f1 95.07±0.57
+  ham              precision 98.59±0.59  recall 99.00±0.46  f1 98.80±0.10
+  spam             precision 92.93±2.68  recall 90.02±4.25  f1 91.34±1.04
+
+TF-IDF + VADW
+  accuracy 98.06±0.53  recall 95.01±2.40  precision 96.03±0.78  f1 95.47±1.34
+  ham              precision 98.73±0.68  recall 99.07±0.28  f1 98.90±0.30
+  spam             precision 93.34±1.68  recall 90.95±4.93  f1 92.05±2.38
+
